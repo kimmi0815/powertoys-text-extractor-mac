@@ -1,4 +1,4 @@
-# Text Extractor 1.0.1
+# Text Extractor 1.0.2
 
 以前の版を試した場合は、メニューバーから終了して `/Applications/Text Extractor.app` をこの版で置き換えてください。署名が変わるため、macOSから求められた場合は画面収録をもう一度許可します。
 

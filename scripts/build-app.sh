@@ -45,6 +45,7 @@ rm -rf "$APP_PATH"
 mkdir -p "$CONTENTS_PATH/MacOS" "$CONTENTS_PATH/Resources"
 cp "$BIN_PATH" "$CONTENTS_PATH/MacOS/TextExtractor"
 cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_PATH/Info.plist"
+cp "$ROOT_DIR/Resources/AppIcon.icns" "$CONTENTS_PATH/Resources/AppIcon.icns"
 
 plutil -lint "$CONTENTS_PATH/Info.plist" >/dev/null
 
