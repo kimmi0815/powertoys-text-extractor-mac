@@ -1,4 +1,4 @@
-# Text Extractor 1.0.2
+# Text Extractor 1.0.3
 
 以前の版を試した場合は、メニューバーから終了して `/Applications/Text Extractor.app` をこの版で置き換えてください。署名が変わるため、macOSから求められた場合は画面収録をもう一度許可します。
 
@@ -19,5 +19,5 @@ OCR は macOS の Apple Vision を利用します。アプリは App Sandbox 内
 
 - macOS 14 以降
 - Apple Silicon
-- 横書きの日本語・英語
+- 横書きの日本語・英語・ロシア語・ウクライナ語
 - 一度の選択は一つのディスプレイ内

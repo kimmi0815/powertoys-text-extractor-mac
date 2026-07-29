@@ -4,11 +4,20 @@ import Foundation
 import Vision
 
 public final class VisionTextRecognizer: @unchecked Sendable {
+    private static let preferredLanguages = ["ja-JP", "en-US", "ru-RU", "uk-UA"]
+
     private let queue = DispatchQueue(label: "com.kimmi.TextExtractor.ocr", qos: .userInitiated)
     private let lock = NSLock()
     private var currentRequest: VNRecognizeTextRequest?
 
     public init() {}
+
+    public static func supportedLanguages() -> [String] {
+        let request = VNRecognizeTextRequest()
+        request.revision = VNRecognizeTextRequestRevision3
+        request.recognitionLevel = .accurate
+        return (try? request.supportedRecognitionLanguages()) ?? []
+    }
 
     public func prewarm() {
         guard let image = Self.makeWarmupImage() else { return }
@@ -66,9 +75,13 @@ public final class VisionTextRecognizer: @unchecked Sendable {
         let request = VNRecognizeTextRequest()
         request.revision = VNRecognizeTextRequestRevision3
         request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["ja-JP", "en-US"]
+        let supported = Self.supportedLanguages()
+        let availablePreferredLanguages = Self.preferredLanguages.filter(supported.contains)
+        request.recognitionLanguages = availablePreferredLanguages.isEmpty
+            ? Self.preferredLanguages
+            : availablePreferredLanguages
         request.usesLanguageCorrection = true
-        request.automaticallyDetectsLanguage = false
+        request.automaticallyDetectsLanguage = true
         request.minimumTextHeight = 0
         return request
     }
@@ -88,8 +101,8 @@ public final class VisionTextRecognizer: @unchecked Sendable {
     }
 
     private static func makeWarmupImage() -> CGImage? {
-        let width = 320
-        let height = 72
+        let width = 560
+        let height = 80
         guard let context = CGContext(
             data: nil,
             width: width,
@@ -102,7 +115,7 @@ public final class VisionTextRecognizer: @unchecked Sendable {
 
         context.setFillColor(CGColor(gray: 1, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        context.textPosition = CGPoint(x: 12, y: 22)
+        context.textPosition = CGPoint(x: 12, y: 24)
 
         let font = CTFontCreateWithName("HiraginoSans-W3" as CFString, 28, nil)
         let attributes: [NSAttributedString.Key: Any] = [
@@ -110,7 +123,7 @@ public final class VisionTextRecognizer: @unchecked Sendable {
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
         ]
         let line = CTLineCreateWithAttributedString(
-            NSAttributedString(string: "Text 日本語", attributes: attributes)
+            NSAttributedString(string: "Text 日本語 Русский Українська", attributes: attributes)
         )
         CTLineDraw(line, context)
         return context.makeImage()

@@ -146,6 +146,16 @@ private func runFormatterChecks(_ suite: CheckSuite) {
         recognizedBlock("well-", x: 0.1, y: 0.80),
         recognizedBlock("Known term", x: 0.1, y: 0.66)
     ], mode: .smart), equals: "well- Known term", "ambiguous hyphen preserved")
+
+    suite.expect(formatter.format([
+        recognizedBlock("Распознавание русского", x: 0.1, y: 0.80),
+        recognizedBlock("текста без сети.", x: 0.1, y: 0.66)
+    ], mode: .smart), equals: "Распознавание русского текста без сети.", "Russian soft wrap")
+
+    suite.expect(formatter.format([
+        recognizedBlock("Розпізнавання українського", x: 0.1, y: 0.80),
+        recognizedBlock("тексту без мережі.", x: 0.1, y: 0.66)
+    ], mode: .smart), equals: "Розпізнавання українського тексту без мережі.", "Ukrainian soft wrap")
 }
 
 private func runGenerationChecks(_ suite: CheckSuite) {
@@ -159,9 +169,9 @@ private func runGenerationChecks(_ suite: CheckSuite) {
     suite.expect(!gate.accepts(second), "invalidated generation rejected")
 }
 
-private func makeVisionCheckImage() -> CGImage? {
-    let width = 720
-    let height = 150
+private func makeVisionCheckImage(text: String, fontName: String) -> CGImage? {
+    let width = 920
+    let height = 120
     guard let context = CGContext(
         data: nil,
         width: width,
@@ -175,35 +185,46 @@ private func makeVisionCheckImage() -> CGImage? {
     context.setFillColor(CGColor(gray: 1, alpha: 1))
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
-    let font = CTFontCreateWithName("HiraginoSans-W3" as CFString, 38, nil)
+    let font = CTFontCreateWithName(fontName as CFString, 44, nil)
     let attributes: [NSAttributedString.Key: Any] = [
         NSAttributedString.Key(kCTFontAttributeName as String): font,
         NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
     ]
-    for (text, y) in [("Text Extractor", 88.0), ("日本語 OCR", 30.0)] {
-        context.textPosition = CGPoint(x: 22, y: y)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
-        CTLineDraw(line, context)
-    }
+    context.textPosition = CGPoint(x: 22, y: 35)
+    let textLine = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+    CTLineDraw(textLine, context)
     return context.makeImage()
 }
 
 private func runVisionChecks(_ suite: CheckSuite) async throws {
-    guard let image = makeVisionCheckImage() else {
-        throw CheckFailure(description: "could not create Vision check image")
-    }
-    let blocks: [RecognizedBlock]
-    do {
-        blocks = try await VisionTextRecognizer().recognize(image)
-    } catch {
-        let cocoaError = error as NSError
-        throw CheckFailure(
-            description: "Vision OCR failed: \(cocoaError.domain) \(cocoaError.code) \(cocoaError.userInfo)"
+    let supported = VisionTextRecognizer.supportedLanguages()
+    let cases = [
+        (name: "English", text: "Text Extractor", font: "Helvetica Neue"),
+        (name: "Japanese", text: "日本語 OCR", font: "HiraginoSans-W3"),
+        (name: "Russian", text: "Русский текст", font: "Helvetica Neue"),
+        (name: "Ukrainian", text: "Українська мова", font: "Helvetica Neue")
+    ]
+
+    let recognizer = VisionTextRecognizer()
+    for testCase in cases {
+        guard let image = makeVisionCheckImage(text: testCase.text, fontName: testCase.font) else {
+            throw CheckFailure(description: "could not create \(testCase.name) Vision check image")
+        }
+        let blocks: [RecognizedBlock]
+        do {
+            blocks = try await recognizer.recognize(image)
+        } catch {
+            let cocoaError = error as NSError
+            throw CheckFailure(
+                description: "\(testCase.name) Vision OCR failed: \(cocoaError.domain) \(cocoaError.code) \(cocoaError.userInfo)"
+            )
+        }
+        let recognized = blocks.map(\.text).joined(separator: " ")
+        suite.expect(
+            recognized.localizedCaseInsensitiveContains(testCase.text),
+            "Vision recognizes \(testCase.name) (supported=\(supported), recognized=\(recognized))"
         )
     }
-    let recognized = blocks.map(\.text).joined(separator: " ")
-    suite.expect(recognized.localizedCaseInsensitiveContains("Text Extractor"), "Vision recognizes English")
-    suite.expect(recognized.replacingOccurrences(of: " ", with: "").contains("日本語"), "Vision recognizes Japanese")
 }
 
 @main
